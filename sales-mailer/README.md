@@ -446,3 +446,21 @@ caffeinate -i python3 run.py mail --config puree
 ```bash
 python3 run.py form --config puree
 ```
+
+## 10. エムファームの国産いちご仕入れ先に送る（--config ichigo）
+
+「国産いちご_仕入先30社_年間7000パック」の「国産いちご30社」タブに、エムファームのアドレスからお見積り依頼を送ります。
+使い方は 9章（--config puree）と同じで、送ったら「結果」タブに「問い合わせ方法」「結果」が入ります。
+文面は `templates/ichigo/email.txt`（メール）と `templates/ichigo/form.txt`（フォーム）、送らない会社は `exclude.ichigo.txt` です。
+
+```bash
+python3 run.py check --config ichigo
+```
+
+```bash
+caffeinate -i python3 run.py mail --config ichigo
+```
+
+```bash
+python3 run.py form --config ichigo
+```

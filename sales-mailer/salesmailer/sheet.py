@@ -21,6 +21,11 @@ ALIASES = {
     "shop_name": ["店名"],
     "email": ["メールアドレス"],
 }
+def clean_header(text: str) -> str:
+    """見出しの前後の空白と、セル内の改行を取り除く（「メールアドレス／⏎問い合わせフォームURL」など）。"""
+    return re.sub(r"\s*\n\s*", "", (text or "").strip())
+
+
 PREF_RE = re.compile(r"(東京都|北海道|京都府|大阪府|[^\s都道府県]{2,3}県)")
 
 
@@ -153,7 +158,7 @@ class SheetClient:
             if head is None:
                 print(f"⚠ タブ「{tab}」に店名の見出しが見つからないため読み飛ばします。")
                 continue
-            header = [h.strip() for h in rows[head]]
+            header = [clean_header(h) for h in rows[head]]
             self.headers[tab] = header
             for i, row in enumerate(rows[head + 1:], start=head + 2):
                 values = {}
@@ -171,7 +176,7 @@ class SheetClient:
         """店名の見出しがある行（上から10行以内）。上に表題や注意書きの行があるタブもある。"""
         names = {self.cols.get("shop_name", "")} | set(ALIASES["shop_name"])
         for i, row in enumerate(rows[:10]):
-            if names & {c.strip() for c in row}:
+            if names & {clean_header(c) for c in row}:
                 return i
         return None
 
@@ -319,7 +324,7 @@ class SheetClient:
 
     def _mark_contacted(self, lead: Lead, method: str, date: str) -> None:
         ws = self.book.worksheet(lead.tab)
-        header = [h.strip() for h in ws.row_values(lead.header_row)]
+        header = [clean_header(h) for h in ws.row_values(lead.header_row)]
         row = self._locate_row(ws, header, lead)
         if row is None:
             print(f"  ⚠ 「{lead.tab}」で {lead.lead_id} の行が見つからず、最終コンタクトを更新できませんでした。")
