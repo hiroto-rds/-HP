@@ -1,0 +1,86 @@
+# エムファーム用の設定ファイル（国産フルーツピューレの仕入れ先へのお見積り依頼）
+#
+# 初めて「python3 run.py check --config puree」を実行したとき、
+# このファイルが config.puree.toml としてコピーされます。
+# 編集するのは config.puree.toml の方です（config.puree.toml は Git には保存されません）。
+# 「（要記入）」の部分は必ず書き換えてください。残っていると送信できません。
+#
+# 差出人はエムファーム（config.mfarm.toml と同じお名前.com のアドレス）です。
+# 魚の仕入れ先（--config mfarm）とは、スプレッドシート・文面・送信ログ・1日の上限が別々です。
+
+[sheet]
+# 国産フルーツピューレ_仕入先30社（URL をそのまま貼っても大丈夫です）
+spreadsheet_id = "（要記入）"
+credentials_file = "credentials/client_secret.json"
+# 送信対象にするタブ（上の注意書きの下、7行目が見出しです）
+tabs = ["国産ピューレ30社"]
+source_tab = ""
+# 送信履歴を記録するタブ（なければ自動で作成されます）
+log_tab = "送信ログ"
+exclude_file = "exclude.puree.txt"
+token_file = "credentials/token.json"
+
+[columns]
+# 「国産ピューレ30社」タブの見出し名
+lead_id = "No."
+shop_name = "企業名"
+prefecture = "都道府県"
+# メールアドレスとフォームURLが同じ列に入っているので、両方にこの列を指定します
+email = "メールアドレス／問い合わせフォームURL"
+form_url = "メールアドレス／問い合わせフォームURL"
+# このタブにない列（空 "" のままにしておきます）
+company = ""
+score = ""
+remarks = ""
+judgement = ""
+business_status = ""
+list_state = ""
+email_adoption = ""
+approach_count = ""
+last_contact = ""
+
+[record]
+# 送ったら「結果」タブの「問い合わせ方法」に「メール」「フォーム」、「結果」に「送信済み（日付）」を書く
+result_tab = { tab = "結果", method_column = "問い合わせ方法", result_column = "結果", result_value = "送信済み" }
+
+[filter]
+skip_already_contacted = false
+form_only_when_no_email = true
+skip_form_domains = [
+  "instagram.com", "facebook.com", "x.com", "twitter.com", "line.me", "google.com",
+]
+refusal_columns = {}
+allowed_judgements = []
+required_list_state = ""
+allowed_email_adoption = []
+skip_business_status_keywords = []
+skip_remarks_keywords = []
+
+# 列の値にこの言葉が入っている会社には送りません
+[filter.skip_when]
+# 「結果」タブの「結果」に何か書いてある会社（手で連絡した会社など）には送らない
+"結果" = [""]
+
+[mail]
+daily_limit = 30
+interval_seconds = [60, 120]
+template = "templates/puree/email.txt"
+
+[form]
+daily_limit = 30
+template = "templates/puree/form.txt"
+search_when_no_form = false
+browser_channel = "chrome"
+
+[sender]
+# エムファームの送信者情報（config.mfarm.toml と同じです）
+company = "株式会社エムファーム"
+last_name = "菊池"
+first_name = "裕人"
+last_name_kana = "キクチ"
+first_name_kana = "ヒロト"
+email = "h-kikuchi@mfarm.net"
+phone = "（要記入）"
+zip = ""
+address = ""
+url = "https://www.mfarm.net/"

@@ -164,12 +164,13 @@ class SheetClient:
                 if lead.shop_name:  # 「宮崎」のような地域の区切り行や空行は読み飛ばす
                     leads.append(lead)
         self._link_source_rows(leads)
+        self._merge_result_tab(leads)
         return leads
 
     def _header_index(self, rows: list[list[str]]) -> int | None:
-        """店名の見出しがある行（上から5行以内）。モビリオタブのように2行目が見出しのタブもある。"""
+        """店名の見出しがある行（上から10行以内）。上に表題や注意書きの行があるタブもある。"""
         names = {self.cols.get("shop_name", "")} | set(ALIASES["shop_name"])
-        for i, row in enumerate(rows[:5]):
+        for i, row in enumerate(rows[:10]):
             if names & {c.strip() for c in row}:
                 return i
         return None
@@ -236,7 +237,85 @@ class SheetClient:
             # 01タブと元のリスト（モビリオ タブ）の両方の「最終コンタクト」を更新する
             for target_lead in filter(None, [lead, lead.linked, lead.source]):
                 self._mark_contacted(target_lead, method, now[:10])
+            self._write_result_tab(lead, method, now[:10])
         return entry
+
+    # ---------- 結果を書くタブ（[record.result_tab]） ----------
+    # 会社名・「問い合わせ方法」・「結果」の列がある別のタブに、送った方法と日付を書く。
+    # そのタブに手で書いた「結果」も読み込むので、[filter.skip_when] で送らない条件に使える。
+
+    def _result_tab(self):
+        conf = self.cfg.get("record", {}).get("result_tab")
+        if not conf:
+            return None, None, None
+        try:
+            ws = self.book.worksheet(conf["tab"])
+        except self._gspread.exceptions.WorksheetNotFound:
+            print(f"⚠ 結果を書くタブ「{conf['tab']}」が見つかりません。")
+            return None, None, None
+        return conf, ws, ws.get_all_values()
+
+    @staticmethod
+    def _result_layout(conf, rows):
+        """見出しの行番号と、「問い合わせ方法」「結果」の列番号（0始まり）。"""
+        names = [conf.get("method_column", ""), conf.get("result_column", "")]
+        for i, row in enumerate(rows[:10]):
+            cells = [c.strip() for c in row]
+            if any(n and n in cells for n in names):
+                return i, [cells.index(n) if n in cells else None for n in names]
+        return None, [None, None]
+
+    @staticmethod
+    def _result_rows(rows, head):
+        """会社名（正規化）→ 行番号（0始まり）。どの列に会社名があってもよい。"""
+        from .config import normalize_name
+
+        found = {}
+        for i, row in enumerate(rows[head + 1:], start=head + 1):
+            for cell in row:
+                key = normalize_name(cell)
+                if key and not key.isdigit():
+                    found.setdefault(key, i)
+        return found
+
+    def _merge_result_tab(self, leads: list[Lead]) -> None:
+        from .config import normalize_name
+
+        conf, ws, rows = self._result_tab()
+        if not conf:
+            return
+        head, cols = self._result_layout(conf, rows)
+        if head is None:
+            return
+        found = self._result_rows(rows, head)
+        names = [conf.get("method_column", ""), conf.get("result_column", "")]
+        for lead in leads:
+            i = found.get(normalize_name(lead.shop_name))
+            if i is None:
+                continue
+            for name, col in zip(names, cols):
+                if name and col is not None and name not in lead.values:
+                    lead.values[name] = rows[i][col] if col < len(rows[i]) else ""
+
+    def _write_result_tab(self, lead: Lead, method: str, date: str) -> None:
+        from .config import normalize_name
+
+        conf, ws, rows = self._result_tab()
+        if not conf:
+            return
+        head, (method_col, result_col) = self._result_layout(conf, rows)
+        i = self._result_rows(rows, head).get(normalize_name(lead.shop_name)) if head is not None else None
+        if i is None:
+            print(f"  ⚠ 「{conf['tab']}」タブに {lead.shop_name} の行が見つからず、結果を書けませんでした。")
+            return
+        a1 = self._gspread.utils.rowcol_to_a1
+        updates = []
+        if method_col is not None:
+            updates.append({"range": a1(i + 1, method_col + 1), "values": [[method]]})
+        if result_col is not None:
+            updates.append({"range": a1(i + 1, result_col + 1), "values": [[f"{conf.get('result_value', '送信済み')}（{date}）"]]})
+        if updates:
+            ws.batch_update(updates, value_input_option="RAW")
 
     def _mark_contacted(self, lead: Lead, method: str, date: str) -> None:
         ws = self.book.worksheet(lead.tab)

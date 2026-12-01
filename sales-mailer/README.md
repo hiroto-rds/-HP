@@ -425,3 +425,24 @@ caffeinate -i python3 run.py mail --config rds
 ```bash
 python3 run.py form --config rds
 ```
+
+## 9. エムファームの国産フルーツピューレ仕入れ先に送る（--config puree）
+
+「国産フルーツピューレ_仕入先30社」の「国産ピューレ30社」タブに、エムファームのアドレス（h-kikuchi@mfarm.net）からお見積り依頼を送ります。
+
+- 「メールアドレス／問い合わせフォームURL」の列にメールアドレスがあればメール、URL があればフォームで送ります。
+- 送ったら「結果」タブの「問い合わせ方法」に「メール」「フォーム」、「結果」に「送信済み（日付）」が入ります。
+- 「結果」タブの「結果」に何か書いてある会社（電話で連絡した会社など）には送りません。
+- 文面は `templates/puree/email.txt`（メール）と `templates/puree/form.txt`（フォーム）、送らない会社は `exclude.puree.txt` です。
+
+```bash
+python3 run.py check --config puree
+```
+
+```bash
+caffeinate -i python3 run.py mail --config puree
+```
+
+```bash
+python3 run.py form --config puree
+```
