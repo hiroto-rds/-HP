@@ -464,3 +464,15 @@ caffeinate -i python3 run.py mail --config ichigo
 ```bash
 python3 run.py form --config ichigo
 ```
+
+## 11. メールアドレスがない会社のアドレスを探す（find-emails）
+
+リストにメールアドレスがなく、フォームの URL しか書かれていない会社のホームページを見に行き、
+「会社概要」「お問い合わせ」「特定商取引法に基づく表記」などのページに公開されているメールアドレスを探します。
+見つかったアドレスは確認のうえ、リストのメールアドレスの列に書き込みます（フォームの URL がある場合は後ろに足します）。
+
+```bash
+python3 run.py find-emails --config ichigo
+```
+
+書き込んだあとは、`mail` コマンドでその会社にもメールで送れるようになります。

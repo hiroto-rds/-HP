@@ -239,6 +239,48 @@ def cmd_mail(cfg, args):
 FORM_HELP = "Enter=送信した  s=スキップ  n=営業お断り（今後送らない）  r=今のページに入力し直す  g=Googleで探す  q=終了"
 
 
+def cmd_find_emails(cfg, args):
+    """メールアドレスがない会社のホームページを見て、公開されているアドレスを探す。"""
+    from salesmailer.email_finder import find_emails
+    from salesmailer.selection import extract_url, shop_key
+
+    sheet, leads, selector = connect(cfg, args)
+    targets, seen = [], set()
+    for lead in leads:
+        key = shop_key(lead) or lead.lead_id
+        if key in seen or selector.skip_reason(lead) or selector.email_for(lead):
+            continue
+        seen.add(key)
+        targets.append(lead)
+    if args.limit is not None:
+        targets = targets[: args.limit]
+    if not targets:
+        sys.exit("メールアドレスを探す会社がありません（全社にアドレスがあるか、送らない条件に当てはまります）。")
+    print(f"\nメールアドレスがない {len(targets)} 社のホームページを調べます（1社あたり10〜30秒ほどかかります）。\n")
+    found = []
+    for i, lead in enumerate(targets, start=1):
+        urls = [u for u in (extract_url(lead.get("homepage")), extract_url(lead.get("form_url"))) if u]
+        print(f"[{i}/{len(targets)}] {lead.label()} … ", end="", flush=True)
+        results = find_emails(urls) if urls else []
+        if results:
+            email, page = results[0]
+            others = f"（ほかに {len(results) - 1} 件）" if len(results) > 1 else ""
+            print(f"{email}{others}\n      掲載ページ: {page}")
+            found.append((lead, email))
+        else:
+            print("見つかりませんでした" if urls else "ホームページのURLがありません")
+    print(f"\n見つかった会社: {len(found)} / {len(targets)} 社")
+    if not found:
+        return
+    print("見つかったアドレスは、各社のホームページに書かれていたものです。念のため、上の掲載ページで確認できます。")
+    if not args.yes and not confirm("スプレッドシートのメールアドレスの列に書き込みますか？"):
+        print("書き込みませんでした。")
+        return
+    for lead, email in found:
+        print(f"  {lead.shop_name}: {sheet.write_email(lead, email)}")
+    print("\n書き込みました。python3 run.py check で、メールで送れる会社が増えたか確認してください。")
+
+
 def cmd_form(cfg, args):
     from playwright.sync_api import sync_playwright
 
@@ -379,6 +421,10 @@ def main():
     p.add_argument("--limit", type=int, help="今回送る件数の上限")
     p.add_argument("--yes", action="store_true", help="確認を省略して送信を始める")
     p.add_argument("--pref", nargs="+", help=pref_help)
+    p = sub.add_parser("find-emails", parents=[common], help="メールアドレスがない会社のホームページから、公開されているアドレスを探す")
+    p.add_argument("--limit", type=int, help="今回調べる会社の数の上限")
+    p.add_argument("--yes", action="store_true", help="確認を省略してスプレッドシートに書き込む")
+    p.add_argument("--pref", nargs="+", help=pref_help)
     p = sub.add_parser("form", parents=[common], help="フォームを半自動で入力する")
     p.add_argument("--limit", type=int, help="今回送る件数の上限")
     p.add_argument("--pref", nargs="+", help=pref_help)
@@ -389,7 +435,7 @@ def main():
     show_config(cfg)
     if getattr(args, "search", False):
         cfg["form"]["search_when_no_form"] = True
-    commands = {"check": cmd_check, "preview": cmd_preview, "test-mail": cmd_test_mail, "mail": cmd_mail, "form": cmd_form}
+    commands = {"check": cmd_check, "preview": cmd_preview, "test-mail": cmd_test_mail, "mail": cmd_mail, "form": cmd_form, "find-emails": cmd_find_emails}
     try:
         commands[args.command](cfg, args)
     except KeyboardInterrupt:

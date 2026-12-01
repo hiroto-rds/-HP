@@ -20,6 +20,7 @@ FINAL_RESULTS = {"送信済み", "スキップ", "営業お断り", "フォー�
 ALIASES = {
     "shop_name": ["店名"],
     "email": ["メールアドレス"],
+    "homepage": ["公式ホームページURL", "公式サイト", "ホームページ", "URL ※HP以外もあり"],
 }
 def clean_header(text: str) -> str:
     """見出しの前後の空白と、セル内の改行を取り除く（「メールアドレス／⏎問い合わせフォームURL」など）。"""
@@ -358,6 +359,26 @@ class SheetClient:
                 [{"range": a1(row, c), "values": [[v]]} for c, v in updates],
                 value_input_option="RAW",
             )
+
+    def write_email(self, lead: Lead, email: str) -> str:
+        """ホームページで見つけたメールアドレスを、リストのメールアドレスの列に書く。
+
+        その列にフォームの URL が入っている場合は「URL ／ メールアドレス」のように後ろに足し、
+        「不明」「要問い合わせ」などはメールアドレスに置き換える。すでにアドレスがあれば何もしない。
+        """
+        ws = self.book.worksheet(lead.tab)
+        header = [clean_header(h) for h in ws.row_values(lead.header_row)]
+        col = self._col(header, "email")
+        row = self._locate_row(ws, header, lead) if col else None
+        if not col or row is None:
+            return "書き込めませんでした（列か行が見つかりません）"
+        current = ws.row_values(row)
+        old = current[col - 1].strip() if len(current) >= col else ""
+        if "@" in old:
+            return "すでにアドレスがあります"
+        new = f"{old} ／ {email}" if "http" in old else email
+        ws.batch_update([{"range": self._gspread.utils.rowcol_to_a1(row, col), "values": [[new]]}], value_input_option="RAW")
+        return "書き込みました"
 
     def _col(self, header: list[str], key: str) -> int | None:
         for name in [self.cols.get(key, "")] + ALIASES.get(key, []):
