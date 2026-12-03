@@ -4,7 +4,7 @@
 # このファイルが config.kyushu.toml としてコピーされます。
 # 編集するのは config.kyushu.toml の方です（Git には保存されません）。
 #
-# 差出人・文面は Mobirio（config.toml）と同じです（kikuchi@mobirio.com、templates/email.txt）。
+# 差出人は Mobirio（config.toml）と同じ kikuchi@mobirio.com です。文面は templates/kyushu/ にあります。
 # Mobirio のアタックリストで送った店・電話でお断りされた店・除外した店には、このリストからも送りません。
 
 [sheet]
@@ -58,11 +58,11 @@ skip_remarks_keywords = []
 # Mobirio のアタックリストと同じアドレスから送るので、少なめにしています
 daily_limit = 30
 interval_seconds = [60, 120]
-template = "templates/email.txt"
+template = "templates/kyushu/email.txt"
 
 [form]
 daily_limit = 30
-template = "templates/form.txt"
+template = "templates/kyushu/form.txt"
 search_when_no_form = false
 browser_channel = "chrome"
 
