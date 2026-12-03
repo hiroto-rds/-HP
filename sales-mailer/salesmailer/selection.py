@@ -140,6 +140,8 @@ class Selector:
         self.refused_names: dict[str, str] = {}  # 電話でお断りされた店の店名（learn で集める）
         self.avoid_hosts: dict[str, str] = {}  # 別のリスト（avoid_configs）で送った・送らない店のホームページ
         self.avoid_emails: dict[str, str] = {}
+        # 別のリストで連絡済み・送らない店でも、このリストからは送ってよい店（[filter] allow_names）
+        self.allow_names = [normalize_name(n) for n in self.f.get("allow_names", []) if n.strip()]
         self.done_ids = set()
         self.done_targets = set()
         self.done_names = set()  # 送信ログの店名（都道府県つき。都道府県が記録されていない古い行は店名だけ）
@@ -202,11 +204,12 @@ class Selector:
         name = self.excluded_by(lead)
         if name:
             return f"送らない会社リスト（{name}）"
+        allowed = any(n in normalize_name(lead.shop_name) for n in self.allow_names)
         for host in lead_hosts(lead):
-            if host in self.avoid_hosts:
+            if host in self.avoid_hosts and not allowed:
                 return self.avoid_hosts[host]
         email = extract_email(lead.get("email")).lower()
-        if email and email in self.avoid_emails:
+        if email and email in self.avoid_emails and not allowed:
             return self.avoid_emails[email]
         refused = refusal(lead, self.refusal_columns) or self.refused_names.get(shop_key(lead))
         if refused:

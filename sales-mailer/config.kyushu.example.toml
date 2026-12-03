@@ -42,6 +42,8 @@ last_contact = ""
 [filter]
 # Mobirio のアタックリスト（config.toml）で送った店・送らない店には、このリストからも送らない
 avoid_configs = [{ config = "config.toml", label = "Mobirioのアタックリスト" }]
+# ただし、この店名が含まれる店には、Mobirio のアタックリストで連絡済みでもこのリストから送る
+allow_names = ["バイクショップR"]
 skip_already_contacted = false
 form_only_when_no_email = true
 skip_form_domains = ["instagram.com", "facebook.com", "x.com", "twitter.com", "line.me", "google.com"]
