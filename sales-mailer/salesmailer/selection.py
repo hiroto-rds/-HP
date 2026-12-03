@@ -106,6 +106,24 @@ def search_url(lead: Lead) -> str:
     return "https://www.google.com/search?q=" + quote(f"{shop} {area}".strip())
 
 
+# 同じホスト名を、たくさんのお店が使っている（URL のパスでお店が分かれる）サイト
+SHARED_HOSTS = PORTAL_DOMAINS + ["ameblo.jp", "sites.google.com", "note.com", "lit.link", "linktr.ee", "youtube.com"]
+
+
+def site_host(url: str) -> str:
+    """ホームページの URL のホスト名（www. なし）。共用のサイトなら空文字。"""
+    host = urlparse(url or "").netloc.lower().split(":")[0]
+    host = host[4:] if host.startswith("www.") else host
+    if not host or any(host == d or host.endswith("." + d) for d in SHARED_HOSTS):
+        return ""
+    return host
+
+
+def lead_hosts(lead: Lead) -> set:
+    """その会社のホームページ・問い合わせフォームのホスト名。"""
+    return {h for h in (site_host(extract_url(lead.get("homepage"))), site_host(extract_url(lead.get("form_url")))) if h}
+
+
 def normalize_url(url: str) -> str:
     if is_search_url(url):
         return url.lower()
@@ -120,6 +138,8 @@ class Selector:
         self.search_when_no_form = cfg.get("form", {}).get("search_when_no_form", False)
         self.refusal_columns = self.f.get("refusal_columns", REFUSAL_COLUMNS)
         self.refused_names: dict[str, str] = {}  # 電話でお断りされた店の店名（learn で集める）
+        self.avoid_hosts: dict[str, str] = {}  # 別のリスト（avoid_configs）で送った・送らない店のホームページ
+        self.avoid_emails: dict[str, str] = {}
         self.done_ids = set()
         self.done_targets = set()
         self.done_names = set()  # 送信ログの店名（都道府県つき。都道府県が記録されていない古い行は店名だけ）
@@ -131,6 +151,30 @@ class Selector:
                 self.done_names.add(shop_key(e.get("店名", ""), e.get("都道府県", "")))
         self.done_names.discard("")
         self.log = log
+
+    def avoid(self, label: str, other: "Selector", leads: list[Lead]) -> None:
+        """別のリスト（例：Mobirio のアタックリスト）で、送った店・送らないことにした店を覚える。
+
+        店名の書き方はリストごとに違うので、ホームページのアドレスとメールアドレスで同じ店かを判定する。
+        """
+        for lead in leads:
+            reason = other.skip_reason(lead)
+            if not reason or reason.startswith(("リスト状態", "連絡済み")):
+                continue
+            note = f"{label}で{'連絡済み' if '送信' in reason else '送らない店'}（{lead.shop_name}：{reason}）"
+            for host in lead_hosts(lead):
+                self.avoid_hosts.setdefault(host, note)
+            email = extract_email(lead.get("email"))
+            if email:
+                self.avoid_emails.setdefault(email.lower(), note)
+        for e in other.log:
+            if e.get("結果") in FINAL_RESULTS:
+                target = e.get("宛先", "")
+                note = f"{label}で連絡済み（{e.get('店名', '')}）"
+                if "@" in target:
+                    self.avoid_emails.setdefault(target.lower(), note)
+                elif site_host(target):
+                    self.avoid_hosts.setdefault(site_host(target), note)
 
     def learn(self, leads: list[Lead]) -> None:
         """電話でお断りされた店の店名を覚えておく。元シート行でつながっていない 01 タブの同じ店にも送らないため。"""
@@ -158,6 +202,12 @@ class Selector:
         name = self.excluded_by(lead)
         if name:
             return f"送らない会社リスト（{name}）"
+        for host in lead_hosts(lead):
+            if host in self.avoid_hosts:
+                return self.avoid_hosts[host]
+        email = extract_email(lead.get("email")).lower()
+        if email and email in self.avoid_emails:
+            return self.avoid_emails[email]
         refused = refusal(lead, self.refusal_columns) or self.refused_names.get(shop_key(lead))
         if refused:
             return f"電話でお断り（{refused}）"

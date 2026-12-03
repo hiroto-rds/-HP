@@ -369,6 +369,13 @@ class SheetClient:
         ws = self.book.worksheet(lead.tab)
         header = [clean_header(h) for h in ws.row_values(lead.header_row)]
         col = self._col(header, "email")
+        if not col and self.cols.get("email"):
+            # メールアドレスの列がないリストには、見出しの右端に列を作る
+            col = len(header) + 1
+            if ws.col_count < col:
+                ws.add_cols(col - ws.col_count)
+            ws.update_cell(lead.header_row, col, self.cols["email"])
+            header.append(self.cols["email"])
         row = self._locate_row(ws, header, lead) if col else None
         if not col or row is None:
             return "書き込めませんでした（列か行が見つかりません）"

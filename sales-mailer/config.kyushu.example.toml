@@ -1,0 +1,78 @@
+# Mobirio 用の設定ファイル（九州7県・加盟店開拓候補30社）
+#
+# 初めて「python3 run.py check --config kyushu」を実行したとき、
+# このファイルが config.kyushu.toml としてコピーされます。
+# 編集するのは config.kyushu.toml の方です（Git には保存されません）。
+#
+# 差出人・文面は Mobirio（config.toml）と同じです（kikuchi@mobirio.com、templates/email.txt）。
+# Mobirio のアタックリストで送った店・電話でお断りされた店・除外した店には、このリストからも送りません。
+
+[sheet]
+# Mobirio_Kyushu_30（URL をそのまま貼っても大丈夫です）
+spreadsheet_id = "（要記入）"
+credentials_file = "credentials/client_secret.json"
+# 送信対象にするタブ（上の注意書きの下、6行目が見出しです）
+tabs = ["営業リスト30社"]
+source_tab = ""
+log_tab = "送信ログ"
+# 送らない会社のリストは Mobirio と共通です
+exclude_file = "exclude.txt"
+token_file = "credentials/token.json"
+
+[columns]
+lead_id = "No."
+shop_name = "企業名・店舗名"
+prefecture = "所在地（県・市町村）"
+score = "優先度"                    # A → B の順に送ります
+homepage = "公式ホームページURL"
+# このリストにはメールアドレスの列がありません。
+# python3 run.py find-emails --config kyushu で、ホームページから見つけたアドレスを
+# 右端に作る「メールアドレス」の列に書き込みます。
+email = "メールアドレス"
+form_url = ""
+company = ""
+remarks = ""
+judgement = ""
+business_status = ""
+list_state = ""
+email_adoption = ""
+approach_count = ""
+last_contact = ""
+
+[filter]
+# Mobirio のアタックリスト（config.toml）で送った店・送らない店には、このリストからも送らない
+avoid_configs = [{ config = "config.toml", label = "Mobirioのアタックリスト" }]
+skip_already_contacted = false
+form_only_when_no_email = true
+skip_form_domains = ["instagram.com", "facebook.com", "x.com", "twitter.com", "line.me", "google.com"]
+refusal_columns = {}
+allowed_judgements = []
+required_list_state = ""
+allowed_email_adoption = []
+skip_business_status_keywords = []
+skip_remarks_keywords = []
+
+[mail]
+# Mobirio のアタックリストと同じアドレスから送るので、少なめにしています
+daily_limit = 30
+interval_seconds = [60, 120]
+template = "templates/email.txt"
+
+[form]
+daily_limit = 30
+template = "templates/form.txt"
+search_when_no_form = false
+browser_channel = "chrome"
+
+[sender]
+# Mobirio の送信者情報（設定の手順で config.toml からコピーします）
+company = "株式会社リンクス"
+last_name = "菊池"
+first_name = "裕人"
+last_name_kana = "キクチ"
+first_name_kana = "ヒロト"
+email = "kikuchi@mobirio.com"
+phone = "（要記入）"
+zip = "（要記入）"
+address = "（要記入）"
+url = ""

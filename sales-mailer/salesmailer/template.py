@@ -33,7 +33,8 @@ def clean_company(text: str) -> str:
 def addressee(company: str, shop: str) -> str:
     """宛先の会社名・店名。同じ名前（会社名が店名に含まれる場合も）なら1つだけにする。"""
     if not company or normalize_name(company) in normalize_name(shop):
-        return shop
+        # 「株式会社スピード／ロイヤルエンフィールド福岡」のように会社名と店名が「／」で並んでいたら2行にする
+        return "\n".join(part.strip() for part in re.split(r"\s*[／]\s*", shop) if part.strip())
     if not shop or normalize_name(shop) in normalize_name(company):
         return company
     return f"{company}\n{shop}"

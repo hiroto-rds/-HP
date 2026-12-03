@@ -34,6 +34,17 @@ def connect(cfg, args=None):
     leads = sheet.load_leads()
     selector = Selector(cfg, sheet.load_log())
     selector.learn(leads)  # 県で絞り込む前に、全部の店から「電話でお断り」の店名を集める
+    # 別のリスト（例：Mobirio のアタックリスト）で送った店・送らない店には、このリストからも送らない
+    for entry in cfg["filter"].get("avoid_configs", []):
+        name = entry if isinstance(entry, str) else entry["config"]
+        label = name if isinstance(entry, str) else entry.get("label", name)
+        print(f"{label} の送信履歴も確認しています…")
+        other_cfg = load_config(name)
+        other_sheet = SheetClient(other_cfg)
+        other_leads = other_sheet.load_leads()
+        other = Selector(other_cfg, other_sheet.load_log())
+        other.learn(other_leads)
+        selector.avoid(label, other, other_leads)
     words = getattr(args, "pref", None)
     if words:
         wanted = expand_prefectures(words)

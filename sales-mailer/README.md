@@ -476,3 +476,23 @@ python3 run.py find-emails --config ichigo
 ```
 
 書き込んだあとは、`mail` コマンドでその会社にもメールで送れるようになります。
+
+## 12. Mobirio の九州30社リストに送る（--config kyushu）
+
+「Mobirio_Kyushu_30」の「営業リスト30社」タブに、Mobirio のアドレス（kikuchi@mobirio.com）・Mobirio の文面で送ります。
+このリストにはメールアドレスの列がないので、先に `find-emails` でホームページから公開アドレスを探し、右端に作る「メールアドレス」の列に書き込みます。
+
+Mobirio のアタックリスト（config.toml）で、送った店・電話でお断りされた店・除外した店には、このリストからも送りません
+（店名の書き方が違っても、ホームページのアドレスとメールアドレスで同じ店かを判定します）。
+
+```bash
+python3 run.py find-emails --config kyushu
+```
+
+```bash
+python3 run.py check --config kyushu
+```
+
+```bash
+caffeinate -i python3 run.py mail --config kyushu
+```
