@@ -496,3 +496,17 @@ python3 run.py check --config kyushu
 ```bash
 caffeinate -i python3 run.py mail --config kyushu
 ```
+
+## 13. Rデザインスタジオのデイサービス100施設に送る（--config dayservice）
+
+「宮崎周辺_デイサービス営業リスト100施設」の「営業リスト」タブに、info@r-design-studio.jp から送ります。
+送ったら「営業日」に日付が入ります。「営業ステータス」「先方の反応」に何か書いてある施設には送りません。
+メールアドレスがない施設は、`find-emails` でホームページから探せます。市町村での絞り込みは `--pref 西都市` のように指定します。
+
+```bash
+python3 run.py find-emails --config dayservice
+```
+
+```bash
+caffeinate -i python3 run.py mail --config dayservice
+```

@@ -48,7 +48,12 @@ def connect(cfg, args=None):
     words = getattr(args, "pref", None)
     if words:
         wanted = expand_prefectures(words)
-        leads = [l for l in leads if in_prefectures(l.prefecture, wanted)]
+        # 都道府県のほか、「市町村」「所在地」の列で市町村名（例：--pref 西都市 国富町）でも絞り込める
+        leads = [
+            l for l in leads
+            if in_prefectures(l.prefecture, wanted)
+            or any(w in l.values.get("市町村", "") + l.values.get("所在地", "") for w in wanted)
+        ]
         print(f"都道府県で絞り込み: {'・'.join(wanted)}（{len(leads)} 件）")
         if not leads:
             sys.exit("指定した都道府県の会社がありません。都道府県名を確認してください。")

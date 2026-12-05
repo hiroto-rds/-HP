@@ -1,0 +1,81 @@
+# Rデザインスタジオ用の設定ファイル（宮崎周辺のデイサービス100施設）
+#
+# 初めて「python3 run.py check --config dayservice」を実行したとき、
+# このファイルが config.dayservice.toml としてコピーされます。
+# 編集するのは config.dayservice.toml の方です（Git には保存されません）。
+#
+# 差出人は Rデザインスタジオ（config.rds.toml と同じ info@r-design-studio.jp）です。
+
+[sheet]
+# 宮崎周辺_デイサービス営業リスト100施設（URL をそのまま貼っても大丈夫です）
+spreadsheet_id = "（要記入）"
+credentials_file = "credentials/client_secret.json"
+# 送信対象にするタブ（5行目が見出しです）
+tabs = ["営業リスト"]
+source_tab = ""
+log_tab = "送信ログ"
+exclude_file = "exclude.dayservice.txt"
+token_file = "credentials/token.json"
+
+[columns]
+lead_id = "No."
+shop_name = "施設名"
+company = "運営法人名"
+prefecture = "所在地"
+score = "営業優先度"          # A → B → C の順に送ります
+email = "メールアドレス"
+homepage = "ホームページURL"
+remarks = "備考"
+# 送ったら「営業日」に送った日を入れます
+last_contact = "営業日"
+form_url = ""
+judgement = ""
+business_status = ""
+list_state = ""
+email_adoption = ""
+approach_count = ""
+
+[record]
+# 「営業日」には日付だけを入れる
+last_contact_with_method = false
+
+[filter]
+skip_remarks_keywords = ["配信停止", "送信不可", "営業お断り"]
+skip_already_contacted = false
+form_only_when_no_email = true
+skip_form_domains = ["instagram.com", "facebook.com", "x.com", "twitter.com", "line.me", "google.com"]
+refusal_columns = {}
+allowed_judgements = []
+required_list_state = ""
+allowed_email_adoption = []
+skip_business_status_keywords = []
+
+# 列の値にこの言葉が入っている施設には送りません
+[filter.skip_when]
+# 「営業ステータス」「先方の反応」に何か書いてある施設（電話などで対応済み）には送らない
+"営業ステータス" = [""]
+"先方の反応" = [""]
+
+[mail]
+daily_limit = 30
+interval_seconds = [60, 120]
+template = "templates/dayservice/email.txt"
+
+[form]
+daily_limit = 30
+template = "templates/dayservice/email.txt"
+search_when_no_form = false
+browser_channel = "chrome"
+
+[sender]
+# Rデザインスタジオの送信者情報（設定の手順で config.rds.toml からコピーします）
+company = "Rデザインスタジオ"
+last_name = "菊池"
+first_name = "裕人"
+last_name_kana = "キクチ"
+first_name_kana = "ヒロト"
+email = "info@r-design-studio.jp"
+phone = "（要記入）"
+zip = ""
+address = ""
+url = "https://r-design-studio.jp"
