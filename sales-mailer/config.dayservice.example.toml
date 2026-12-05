@@ -56,6 +56,11 @@ skip_business_status_keywords = []
 "営業ステータス" = [""]
 "先方の反応" = [""]
 
+# 列の値にこの言葉が入っている施設だけに送ります
+[filter.only_when]
+# 「営業担当者」が菊池の施設だけに送る
+"営業担当者" = ["菊池"]
+
 [mail]
 daily_limit = 30
 interval_seconds = [60, 120]
