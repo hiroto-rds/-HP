@@ -28,7 +28,8 @@ homepage = "ホームページURL"
 remarks = "備考"
 # 送ったら「営業日」に送った日を入れます
 last_contact = "営業日"
-form_url = ""
+# 問い合わせフォームの列はないので、フォームで送るときはホームページを開き、そこから問い合わせページを探します
+form_url = "ホームページURL"
 judgement = ""
 business_status = ""
 list_state = ""
