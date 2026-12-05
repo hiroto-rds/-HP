@@ -276,3 +276,40 @@ def fill_page(page, values: dict) -> FillResult:
         except Exception as e:
             result.warnings.append(f"{LABELS[key]}を入力できませんでした（{type(e).__name__}）")
     return result
+
+
+# ページ内のリンクの一覧（URL と表示文字）
+LINKS_JS = r"""
+() => Array.from(document.querySelectorAll('a[href]')).map(a => [a.href, (a.innerText || a.title || a.getAttribute('aria-label') || '').trim()])
+"""
+CONTACT_TEXT_RE = re.compile(r"お問い?合わ?せ|問合せ|ご相談|ご質問|コンタクト|contact|inquiry", re.I)
+CONTACT_HREF_RE = re.compile(r"contact|inquiry|toiawase|otoiawase|form|mail", re.I)
+
+
+def find_contact_link(page) -> str | None:
+    """ホームページの中から、お問い合わせページへのリンクを探す（同じサイト内のものだけ）。"""
+    from urllib.parse import urlparse
+
+    def site(u):
+        host = urlparse(u).netloc.lower()
+        return host[4:] if host.startswith("www.") else host
+
+    here = site(page.url)
+    best, best_score = None, 0
+    try:
+        links = page.evaluate(LINKS_JS)
+    except Exception:
+        return None
+    for href, text in links:
+        if not href.startswith("http") or site(href) != here or href.split("#")[0] == page.url.split("#")[0]:
+            continue
+        score = 0
+        if CONTACT_TEXT_RE.search(text):
+            score += 3
+        if CONTACT_HREF_RE.search(urlparse(href).path):
+            score += 2
+        if re.search(r"採用|求人|recruit|エントリー", text + href, re.I):
+            score -= 3  # 採用の応募フォームではなく、一般のお問い合わせを優先する
+        if score > best_score:
+            best, best_score = href, score
+    return best if best_score >= 2 else None

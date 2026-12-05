@@ -300,7 +300,7 @@ def cmd_find_emails(cfg, args):
 def cmd_form(cfg, args):
     from playwright.sync_api import sync_playwright
 
-    from salesmailer.form_filler import build_values, fill_page, find_captcha, page_warnings
+    from salesmailer.form_filler import build_values, fill_page, find_captcha, find_contact_link, page_warnings
     from salesmailer.selection import search_url
 
     require_sender(cfg)
@@ -357,6 +357,7 @@ def cmd_form(cfg, args):
                 continue
 
             answer = ""
+            contact_tried = False  # ホームページからお問い合わせページを自動で探したか
             while True:
                 if page.is_closed():
                     print("  ⚠ ブラウザが閉じられていたので開き直しました。")
@@ -374,6 +375,18 @@ def cmd_form(cfg, args):
                     for w in page_warnings(page, [lead.shop_name, lead.get("company")]):
                         print(f"  ⚠ {w}")
                     result = fill_page(page, values)
+                    if "お問い合わせ内容" not in result.filled and not contact_tried:
+                        # 本文を入れる欄がない（ホームページのトップなど）ときは、お問い合わせページを探して開く
+                        contact_tried = True
+                        link = find_contact_link(page)
+                        if link:
+                            try:
+                                page.goto(link, wait_until="domcontentloaded", timeout=30000)
+                                page.wait_for_timeout(1500)
+                                print(f"  お問い合わせページを開きました: {link}")
+                                continue
+                            except Exception as e:
+                                print(f"  ✗ お問い合わせページを開けませんでした（{type(e).__name__}）")
                     if result.filled:
                         print("  入力した項目: " + "、".join(result.filled))
                     else:
