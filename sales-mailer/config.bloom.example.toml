@@ -1,0 +1,71 @@
+# エムファーム用の設定ファイル（Bloom 新規営業リスト・宮崎県の物産関連60事業者）
+#
+# 初めて「python3 run.py check --config bloom」を実行したとき、
+# このファイルが config.bloom.toml としてコピーされます。
+# 編集するのは config.bloom.toml の方です（Git には保存されません）。
+#
+# 差出人はエムファーム（config.mfarm.toml と同じ h-kikuchi@mfarm.net）です。
+
+[sheet]
+# Bloom_宮崎県営業リスト_60事業者（URL をそのまま貼っても大丈夫です）
+spreadsheet_id = "（要記入）"
+credentials_file = "credentials/client_secret.json"
+# 送信対象にするタブ（どちらも6行目が見出しです）
+tabs = ["宮崎物産協会の会員企業", "その他の宮崎県内物産関連企業"]
+source_tab = ""
+log_tab = "送信ログ"
+exclude_file = "exclude.bloom.txt"
+token_file = "credentials/token.json"
+
+[columns]
+shop_name = "企業名・事業者名"
+prefecture = "所在地"
+email = "メールアドレス"
+form_url = "お問い合わせフォームURL"
+homepage = "公式ホームページURL"
+lead_id = ""
+company = ""
+score = ""
+remarks = ""
+judgement = ""
+business_status = ""
+list_state = ""
+email_adoption = ""
+approach_count = ""
+last_contact = ""
+
+[filter]
+skip_already_contacted = false
+form_only_when_no_email = true
+skip_form_domains = ["instagram.com", "facebook.com", "x.com", "twitter.com", "line.me", "google.com"]
+# 「電話番号」の欄に「営業電話はご遠慮ください」などと書いてある事業者には送らない
+refusal_columns = { "電話番号" = ["ご遠慮", "お断り"] }
+allowed_judgements = []
+required_list_state = ""
+allowed_email_adoption = []
+skip_business_status_keywords = []
+skip_remarks_keywords = []
+
+[mail]
+daily_limit = 30
+interval_seconds = [60, 120]
+template = "templates/bloom/email.txt"
+
+[form]
+daily_limit = 30
+template = "templates/bloom/form.txt"
+search_when_no_form = false
+browser_channel = "chrome"
+
+[sender]
+# エムファームの送信者情報（設定の手順で config.mfarm.toml からコピーします）
+company = "株式会社エムファーム"
+last_name = "菊池"
+first_name = "裕人"
+last_name_kana = "キクチ"
+first_name_kana = "ヒロト"
+email = "h-kikuchi@mfarm.net"
+phone = "（要記入）"
+zip = ""
+address = ""
+url = "https://www.mfarm.net/"

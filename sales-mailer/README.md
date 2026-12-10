@@ -510,3 +510,13 @@ python3 run.py find-emails --config dayservice
 ```bash
 caffeinate -i python3 run.py mail --config dayservice
 ```
+
+## 14. エムファームの Bloom 新規営業リストに送る（--config bloom）
+
+「Bloom_宮崎県営業リスト_60事業者」の2つのタブ（宮崎物産協会の会員企業／その他の宮崎県内物産関連企業）に、エムファームのアドレスから送ります。
+メールアドレスがあればメール、なければお問い合わせフォームで送ります。電話番号の欄に「営業電話はご遠慮ください」などとある事業者には送りません。
+文面は `templates/bloom/email.txt`（メール）と `templates/bloom/form.txt`（フォーム）です。「（要記入）」が残っている間は送信されません。
+
+```bash
+python3 run.py check --config bloom
+```
