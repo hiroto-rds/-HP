@@ -180,6 +180,26 @@ def page_warnings(page, names: list[str] | None = None) -> list[str]:
 CAPTCHA_FIELD_RE = re.compile(r"captcha|画像認証|認証コード|画像の文字|表示されている文字|確認コード|セキュリティコード", re.I)
 
 
+def usable_frames(page) -> list:
+    """入力欄を調べてよいフレームの一覧。
+
+    まだ読み込まれていない埋め込み（loading="lazy" の地図や動画など）を調べようとすると、
+    ツールが止まったままになるため、短い時間で応答しないフレームはとばす。
+    """
+    frames = []
+    for frame in page.frames:
+        if frame is not page.main_frame:
+            url = (frame.url or "").lower()
+            if not url or url.startswith("about:"):
+                continue
+            try:
+                frame.wait_for_selector("html", state="attached", timeout=1500)
+            except Exception:
+                continue
+        frames.append(frame)
+    return frames
+
+
 def find_captcha(page) -> str | None:
     """人が操作しないと送れない画像認証があれば、その種類を返す。
 
@@ -200,7 +220,7 @@ def find_captcha(page) -> str | None:
                 box = None
             if box and box["width"] > 50 and box["height"] > 30:
                 return "Cloudflare（私はロボットではありません）"
-    for frame in page.frames:
+    for frame in usable_frames(page):
         try:
             handles = frame.query_selector_all("input")
         except Exception:
@@ -219,7 +239,7 @@ def fill_page(page, values: dict) -> FillResult:
     result = FillResult()
     # ページ内の <form> ごとに入力欄を分類し、問い合わせフォームらしいもの（本文欄があり項目が多い）だけに入れる
     forms: dict[tuple, dict[str, list]] = {}
-    for fi, frame in enumerate(page.frames):
+    for fi, frame in enumerate(usable_frames(page)):
         try:
             handles = frame.query_selector_all("input, textarea, select")
         except Exception:
