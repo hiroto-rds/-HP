@@ -17,6 +17,8 @@ assets/img/           プロフィール写真（WebP と JPEG、幅800px・1400
 
 ビルド作業は不要です。ファイル一式をそのままサーバーにアップロードすれば公開できます。
 
+> `quote-compare-tool/` は、業務用米の見積もり比較ツール（Google Apps Script）です。ホームページとは別物のため、サーバーにはアップロードしないでください。使い方は [quote-compare-tool/README.md](quote-compare-tool/README.md) を参照してください。
+
 ## ページ構成（構成案 01〜09 に対応）
 
 | # | セクション | 内容 |

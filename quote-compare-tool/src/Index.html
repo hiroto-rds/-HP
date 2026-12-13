@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<title>AI見積もり比較ツール</title>
+<style>
+  :root {
+    --navy: #1f3a68;
+    --blue: #2563eb;
+    --blue-dark: #1d4ed8;
+    --blue-soft: #eef3fb;
+    --line: #dfe4ec;
+    --text: #1f2933;
+    --muted: #667085;
+    --ok: #15803d;
+    --ok-bg: #ecfdf3;
+    --warn: #9a6700;
+    --warn-bg: #fff8e6;
+    --err: #b42318;
+    --err-bg: #fef3f2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #f7f9fc; color: var(--text);
+    font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
+    font-size: 14px; line-height: 1.6;
+  }
+  header.topbar {
+    background: #fff; border-bottom: 3px solid var(--navy);
+    display: flex; align-items: center; gap: 16px; padding: 12px 28px; position: sticky; top: 0; z-index: 20;
+  }
+  .brand { font-size: 18px; font-weight: 700; color: var(--navy); }
+  .brand .cat { font-size: 12px; font-weight: 600; color: #fff; background: var(--navy); padding: 2px 8px; border-radius: 10px; margin-left: 8px; vertical-align: 2px; }
+  .badge { font-size: 12px; padding: 3px 10px; border-radius: 12px; font-weight: 600; }
+  .badge.openai { background: var(--ok-bg); color: var(--ok); border: 1px solid #b7e4c7; }
+  .badge.demo { background: var(--warn-bg); color: var(--warn); border: 1px solid #f5d48a; }
+  header .spacer { flex: 1; }
+  header a { color: var(--blue); text-decoration: none; font-weight: 600; font-size: 13px; }
+  header a:hover { text-decoration: underline; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 28px 80px; }
+
+  ol.steps { list-style: none; display: flex; gap: 0; padding: 0; margin: 0 0 18px; }
+  ol.steps li {
+    flex: 1; text-align: center; padding: 8px 0; color: var(--muted); font-weight: 600; font-size: 13px;
+    border-bottom: 3px solid var(--line); counter-increment: step;
+  }
+  ol.steps li::before { content: counter(step); display: inline-block; width: 22px; height: 22px; line-height: 22px; border-radius: 50%; background: var(--line); color: #fff; margin-right: 8px; font-size: 12px; }
+  ol.steps li.active { color: var(--navy); border-color: var(--blue); }
+  ol.steps li.active::before { background: var(--blue); }
+  ol.steps li.done { color: var(--navy); border-color: var(--navy); }
+  ol.steps li.done::before { background: var(--navy); content: "✓"; }
+
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 22px 26px; margin-bottom: 18px; }
+  .card h2 { font-size: 16px; margin: 0 0 14px; color: var(--navy); }
+  .card h3 { font-size: 14px; margin: 18px 0 8px; color: var(--navy); }
+  .field { margin-bottom: 18px; }
+  .field > label { display: block; font-weight: 700; margin-bottom: 6px; }
+  .opt { font-weight: 400; font-size: 12px; color: var(--muted); margin-left: 6px; }
+  .req { font-weight: 400; font-size: 12px; color: var(--blue); margin-left: 6px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  input[type=text], textarea, select {
+    width: 100%; font: inherit; color: inherit; padding: 8px 10px; border: 1px solid #c9d1dd; border-radius: 6px; background: #fff;
+  }
+  input[type=text]:focus, textarea:focus, select:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(37,99,235,.15); }
+  textarea { resize: vertical; }
+  textarea#emailText { min-height: 260px; font-size: 13px; }
+
+  .drop {
+    border: 2px dashed #b8c4d6; border-radius: 10px; padding: 22px; text-align: center; color: var(--muted);
+    background: #fbfcfe; cursor: pointer; transition: .15s;
+  }
+  .drop:hover, .drop.over { border-color: var(--blue); background: var(--blue-soft); color: var(--navy); }
+  .drop strong { color: var(--blue); }
+  .file-chip { display: none; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 12px; background: var(--blue-soft); border-radius: 8px; }
+  .file-chip.show { display: flex; }
+  .file-chip .name { font-weight: 600; flex: 1; word-break: break-all; }
+  .linkbtn { background: none; border: none; color: var(--blue); cursor: pointer; font: inherit; padding: 0; text-decoration: underline; }
+
+  .actions { display: flex; gap: 12px; justify-content: flex-end; align-items: center; margin-top: 8px; }
+  .actions .left { margin-right: auto; }
+  button.btn {
+    font: inherit; font-weight: 700; border-radius: 8px; padding: 10px 22px; cursor: pointer; border: 1px solid transparent;
+  }
+  button.primary { background: var(--blue); color: #fff; min-width: 180px; font-size: 15px; }
+  button.primary:hover { background: var(--blue-dark); }
+  button.secondary { background: #fff; color: var(--navy); border-color: #b8c4d6; }
+  button.secondary:hover { background: var(--blue-soft); }
+  button.danger-lite { background: #fff; color: var(--err); border: 1px solid #f1c4c0; padding: 4px 12px; font-size: 12px; font-weight: 600; border-radius: 6px; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+
+  .alert { border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; white-space: pre-wrap; border: 1px solid; }
+  .alert.error { background: var(--err-bg); color: var(--err); border-color: #f4c7c3; }
+  .alert.warn { background: var(--warn-bg); color: #7a5200; border-color: #f5d48a; }
+  .alert.ok { background: var(--ok-bg); color: var(--ok); border-color: #b7e4c7; }
+  .alert ul { margin: 4px 0 0; padding-left: 20px; }
+
+  details.cond { background: var(--blue-soft); border-radius: 8px; padding: 10px 14px; margin-bottom: 18px; font-size: 13px; }
+  details.cond summary { cursor: pointer; font-weight: 700; color: var(--navy); }
+  details.cond pre { margin: 8px 0 0; font-family: inherit; white-space: pre-wrap; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 18px; }
+  .item-card { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 18px; overflow: hidden; background: #fff; }
+  .item-head { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--navy); color: #fff; }
+  .item-head .ttl { font-weight: 700; flex: 1; }
+  .item-head .src { font-size: 12px; background: rgba(255,255,255,.18); padding: 1px 8px; border-radius: 10px; }
+  .item-body { display: grid; grid-template-columns: 1fr 330px; }
+  .item-form { padding: 6px 18px 16px; }
+  .grp { font-size: 12px; font-weight: 700; color: var(--navy); margin: 14px 0 6px; padding-bottom: 3px; border-bottom: 1px solid var(--line); }
+  .fgrid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px 10px; }
+  .fgrid label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .fgrid input, .fgrid select, .fgrid textarea { padding: 6px 8px; font-size: 13px; }
+  .s1 { grid-column: span 1; } .s2 { grid-column: span 2; } .s3 { grid-column: span 3; } .s4 { grid-column: span 4; } .s6 { grid-column: span 6; }
+  .calc { background: #f8fafd; border-left: 1px solid var(--line); padding: 14px 16px; font-size: 13px; }
+  .calc h4 { margin: 0 0 8px; font-size: 13px; color: var(--navy); }
+  .calc table { width: 100%; border-collapse: collapse; }
+  .calc td { padding: 4px 0; border-bottom: 1px dotted #d5dbe5; vertical-align: top; }
+  .calc td.v { text-align: right; font-weight: 700; white-space: nowrap; padding-left: 8px; }
+  .calc .plus { color: var(--err); } .calc .minus { color: var(--blue); } .calc .na { color: var(--muted); font-weight: 400; }
+  .calc .block { margin-top: 10px; white-space: pre-wrap; font-size: 12px; }
+  .calc .block b { color: var(--navy); display: block; margin-bottom: 2px; }
+  .calc .est { font-size: 11px; color: var(--warn); font-weight: 600; }
+  .calc .busy { font-size: 11px; color: var(--muted); }
+
+  .result-links a { display: inline-block; margin: 4px 14px 4px 0; color: var(--blue); font-weight: 600; }
+  .msgs { margin: 10px 0; padding-left: 20px; }
+  .inline-status { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 8px; background: var(--blue-soft); color: var(--navy); font-weight: 600; }
+
+  #overlay { position: fixed; inset: 0; background: rgba(255,255,255,.82); display: none; align-items: center; justify-content: center; z-index: 50; flex-direction: column; gap: 16px; }
+  #overlay.show { display: flex; }
+  #overlay .msg { font-size: 16px; font-weight: 700; color: var(--navy); text-align: center; white-space: pre-wrap; }
+  .spinner { width: 44px; height: 44px; border: 4px solid #cfd9ea; border-top-color: var(--blue); border-radius: 50%; animation: spin 0.9s linear infinite; }
+  .spinner.sm { width: 18px; height: 18px; border-width: 3px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.45); display: none; align-items: center; justify-content: center; z-index: 60; }
+  .modal-bg.show { display: flex; }
+  .modal { background: #fff; border-radius: 12px; width: min(640px, 92vw); max-height: 88vh; overflow: auto; padding: 24px 28px; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+  .modal h2 { margin: 0 0 12px; color: var(--navy); font-size: 17px; }
+  .modal table { width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 13px; }
+  .modal th { text-align: left; width: 120px; color: var(--muted); font-weight: 600; padding: 6px 8px 6px 0; vertical-align: top; }
+  .modal td { padding: 6px 0; border-bottom: 1px solid var(--line); word-break: break-all; }
+  .modal .note { font-size: 12px; color: var(--muted); background: #f7f9fc; padding: 10px 12px; border-radius: 6px; }
+  .modal .note li { margin-bottom: 4px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">AI見積もり比較ツール<span class="cat" id="catLabel">業務用米</span></div>
+  <span id="modeBadge" class="badge" hidden></span>
+  <span class="spacer"></span>
+  <a id="sheetLink" href="#" target="_blank" rel="noopener" hidden>スプレッドシートを開く ↗</a>
+</header>
+
+<main>
+  <ol class="steps" id="steps">
+    <li class="active">入力</li>
+    <li>確認・修正</li>
+    <li>登録完了</li>
+  </ol>
+
+  <div id="alertArea"></div>
+
+  <!-- ===== ① 入力 ===== -->
+  <section id="step1">
+    <div class="card">
+      <details class="cond" id="condBox" hidden>
+        <summary>現在の調達条件（「設定」シートで変更できます）</summary>
+        <pre id="condText"></pre>
+      </details>
+
+      <div class="field">
+        <label for="companyName">企業名<span class="opt">任意・空欄ならAIが読み取ります</span></label>
+        <input type="text" id="companyName" placeholder="例：株式会社〇〇米穀">
+      </div>
+
+      <div class="field">
+        <label for="emailText">メール文章<span class="opt">先方から届いたメールをそのまま貼り付けてください</span></label>
+        <textarea id="emailText" placeholder="ここにメール本文を貼り付け（署名や引用部分を含んでいても構いません）"></textarea>
+        <div class="hint">メール文章のみ、見積書のみでも登録できます。<button type="button" class="linkbtn" id="btnSample" hidden>デモ用のサンプル文章を入れる</button></div>
+      </div>
+
+      <div class="field">
+        <label>見積書<span class="opt">PDF・Excel（xlsx/xls）・CSV・画像（PNG/JPEG） 1ファイル</span></label>
+        <div class="drop" id="drop">ここにファイルをドラッグ＆ドロップ　または　<strong>クリックしてファイルを選択</strong></div>
+        <input type="file" id="fileInput" accept=".pdf,.xlsx,.xls,.xlsm,.csv,.png,.jpg,.jpeg,.webp,.gif,application/pdf,image/*" hidden>
+        <div class="file-chip" id="fileChip"><span>📄</span><span class="name" id="fileName"></span><span id="fileSize" class="hint"></span><button type="button" class="linkbtn" id="btnClearFile">取り消す</button></div>
+      </div>
+
+      <div class="field">
+        <label for="note">備考<span class="opt">任意・社内メモ（例：電話で補足あり、2回目の見積もり など）</span></label>
+        <textarea id="note" rows="2"></textarea>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn primary" id="btnAnalyze">解析・登録</button>
+      </div>
+      <div class="hint" style="text-align:right">ボタンを押すと、送信内容の確認 → AI解析 → 結果の確認・修正 → 登録 の順に進みます。</div>
+    </div>
+  </section>
+
+  <!-- ===== ② 確認・修正 ===== -->
+  <section id="step2" hidden>
+    <div id="warnArea"></div>
+    <div class="card">
+      <h2>基本情報</h2>
+      <div class="grid2">
+        <div class="field">
+          <label for="d_company">企業名<span class="req">必須</span></label>
+          <input type="text" id="d_company">
+          <div class="hint" id="d_companyAi"></div>
+        </div>
+        <div class="field">
+          <label for="d_contact">担当者名</label>
+          <input type="text" id="d_contact">
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="d_summary">回答内容の要約</label>
+          <textarea id="d_summary" rows="5"></textarea>
+        </div>
+        <div class="field">
+          <label for="d_confirm">確認事項<span class="opt">1行に1項目</span></label>
+          <textarea id="d_confirm" rows="5"></textarea>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:0">
+        <label for="d_note">備考</label>
+        <input type="text" id="d_note">
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>見積もり内容（商品ごと）</h2>
+      <div class="hint" style="margin:-8px 0 14px">AIが原文から読み取った値です。誤りがあれば修正してください。右側の金額はプログラムが自動計算します（AIは計算しません）。</div>
+      <div id="items"></div>
+      <button type="button" class="btn secondary" id="btnAddItem">＋ 商品を追加</button>
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn secondary left" id="btnBack">← 入力に戻る</button>
+      <button type="button" class="btn primary" id="btnRegister">この内容で登録する</button>
+    </div>
+  </section>
+
+  <!-- ===== ③ 登録完了 ===== -->
+  <section id="step3" hidden>
+    <div class="card">
+      <h2>登録が完了しました</h2>
+      <ul class="msgs" id="doneMsgs"></ul>
+      <div class="result-links" id="doneLinks"></div>
+      <div id="cmpStatus" style="margin-top:16px"></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="btn primary" id="btnNext">続けて登録する</button>
+    </div>
+  </section>
+</main>
+
+<div id="overlay"><div class="spinner"></div><div class="msg" id="overlayMsg">処理中…</div></div>
+
+<div class="modal-bg" id="confirmModal">
+  <div class="modal">
+    <h2 id="cfTitle">送信内容の確認</h2>
+    <div id="cfLead"></div>
+    <table id="cfTable"></table>
+    <div class="note" id="cfNote"></div>
+    <div class="actions" style="margin-top:18px">
+      <button type="button" class="btn secondary" id="cfCancel">キャンセル</button>
+      <button type="button" class="btn primary" id="cfOk">送信して解析する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var state = { init: null, file: null, payload: null, items: [], calcs: [], recalcTimer: null, recalcSeq: 0 };
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- サーバー呼び出し ----------
+  function run(name) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    return new Promise(function (resolve, reject) {
+      var r = google.script.run
+        .withSuccessHandler(function (res) {
+          if (res && res.ok === false) reject(new Error(res.error || 'エラーが発生しました'));
+          else resolve(res);
+        })
+        .withFailureHandler(function (err) {
+          var m = (err && err.message) ? err.message : String(err);
+          if (/timed out|timeout|時間/.test(m)) m = '処理に時間がかかりすぎたため中断されました。見積書のページ数が多い場合は、必要なページだけにして再度お試しください。\n' + m;
+          reject(new Error(m));
+        });
+      r[name].apply(r, args);
+    });
+  }
+
+  // ---------- 表示ヘルパー ----------
+  function showOverlay(msg) { $('overlayMsg').textContent = msg; $('overlay').classList.add('show'); }
+  function hideOverlay() { $('overlay').classList.remove('show'); }
+  function clearAlert() { $('alertArea').innerHTML = ''; }
+  function showAlert(type, msg) {
+    var d = document.createElement('div');
+    d.className = 'alert ' + type;
+    d.textContent = (type === 'error' ? '⚠ エラー：' : '') + msg;
+    $('alertArea').innerHTML = '';
+    $('alertArea').appendChild(d);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function setStep(n) {
+    ['step1', 'step2', 'step3'].forEach(function (id, i) { $(id).hidden = (i !== n - 1); });
+    var lis = $('steps').children;
+    for (var i = 0; i < lis.length; i++) {
+      lis[i].className = i < n - 1 ? 'done' : (i === n - 1 ? 'active' : '');
+    }
+    window.scrollTo({ top: 0 });
+  }
+  function yen(n, d) {
+    if (n === null || n === undefined || n === '') return null;
+    return Number(n).toLocaleString('ja-JP', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 });
+  }
+  function el(tag, attrs, text) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { if (k === 'className') e.className = attrs[k]; else e.setAttribute(k, attrs[k]); });
+    if (text !== undefined && text !== null) e.textContent = text;
+    return e;
+  }
+  function fmtSize(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.ceil(b / 1024) + 'KB'; }
+
+  // ---------- 初期化 ----------
+  function init() {
+    showOverlay('読み込み中…');
+    run('api_getInitData').then(function (d) {
+      state.init = d;
+      $('catLabel').textContent = d.profileLabel;
+      var b = $('modeBadge');
+      b.hidden = false;
+      if (d.mode === 'openai') { b.className = 'badge openai'; b.textContent = 'AI：OpenAI（' + d.model + '）'; }
+      else { b.className = 'badge demo'; b.textContent = 'デモモード（架空データ・外部送信なし）'; $('btnSample').hidden = false; }
+      $('sheetLink').href = d.spreadsheetUrl; $('sheetLink').hidden = false;
+      $('condText').textContent = d.conditions; $('condBox').hidden = false;
+    }).catch(function (e) {
+      showAlert('error', e.message);
+      $('btnAnalyze').disabled = true;
+    }).then(hideOverlay);
+  }
+
+  // ---------- ファイル選択 ----------
+  var drop = $('drop');
+  drop.addEventListener('click', function () { $('fileInput').click(); });
+  drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over'); });
+  drop.addEventListener('dragleave', function () { drop.classList.remove('over'); });
+  drop.addEventListener('drop', function (e) {
+    e.preventDefault(); drop.classList.remove('over');
+    if (e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]);
+  });
+  $('fileInput').addEventListener('change', function () { if (this.files.length) readFile(this.files[0]); });
+  $('btnClearFile').addEventListener('click', function () { state.file = null; $('fileInput').value = ''; $('fileChip').classList.remove('show'); });
+
+  function readFile(f) {
+    clearAlert();
+    var max = (state.init ? state.init.maxFileMb : 15) * 1024 * 1024;
+    if (f.size > max) { showAlert('error', 'ファイルが大きすぎます（' + fmtSize(f.size) + '）。上限は' + (max / 1048576) + 'MBです。'); return; }
+    if (!/\.(pdf|xlsx|xls|xlsm|csv|png|jpe?g|webp|gif)$/i.test(f.name)) {
+      showAlert('error', 'この形式には対応していません：' + f.name + '\nPDF・Excel・CSV・画像（PNG/JPEG/WEBP/GIF）を選択してください。'); return;
+    }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var s = String(reader.result);
+      state.file = { name: f.name, mimeType: f.type || '', size: f.size, base64: s.slice(s.indexOf(',') + 1) };
+      $('fileName').textContent = f.name;
+      $('fileSize').textContent = fmtSize(f.size);
+      $('fileChip').classList.add('show');
+    };
+    reader.onerror = function () { showAlert('error', 'ファイルを読み込めませんでした。'); };
+    reader.readAsDataURL(f);
+  }
+
+  // ---------- サンプル（デモ） ----------
+  var sampleIdx = 0;
+  $('btnSample').addEventListener('click', function () {
+    run('api_getSamples').then(function (r) {
+      var s = r.samples[sampleIdx % r.samples.length];
+      sampleIdx++;
+      $('emailText').value = s.email;
+      $('companyName').value = '';
+    }).catch(function (e) { showAlert('error', e.message); });
+  });
+
+  // ---------- ① 解析 ----------
+  $('btnAnalyze').addEventListener('click', function () {
+    clearAlert();
+    var email = $('emailText').value.trim();
+    if (!email && !state.file) { showAlert('error', 'メール文章を貼り付けるか、見積書をアップロードしてください。'); return; }
+    state.payload = {
+      companyName: $('companyName').value.trim(),
+      emailText: email,
+      note: $('note').value.trim(),
+      file: state.file
+    };
+    openConfirm();
+  });
+
+  function openConfirm() {
+    var p = state.payload, d = state.init || {};
+    var demo = d.mode !== 'openai';
+    $('cfTitle').textContent = demo ? '解析内容の確認（デモモード）' : '外部AI（OpenAI）への送信確認';
+    $('cfLead').textContent = demo
+      ? 'デモモードのため、外部には一切送信しません。架空のサンプル結果で動作を確認できます。'
+      : '次の内容を OpenAI（モデル：' + d.model + '）へ送信して解析します。機密情報が含まれていないか確認してください。';
+    var t = $('cfTable'); t.innerHTML = '';
+    var rows = [
+      ['企業名', p.companyName || '（未入力・AIが読み取り）'],
+      ['メール文章', p.emailText ? p.emailText.length + '文字　「' + p.emailText.slice(0, 40).replace(/\s+/g, ' ') + '…」' : '（なし）'],
+      ['見積書', p.file ? p.file.name + '（' + fmtSize(p.file.size) + '）' : '（なし）'],
+      ['備考', p.note || '（なし）']
+    ];
+    rows.forEach(function (r) { var tr = el('tr'); tr.appendChild(el('th', null, r[0])); tr.appendChild(el('td', null, r[1])); t.appendChild(tr); });
+    var note = $('cfNote'); note.innerHTML = '';
+    var ul = el('ul'); ul.style.margin = '0'; ul.style.paddingLeft = '18px';
+    var notes = demo ? [
+      '解析結果は架空のサンプルです。登録するとGoogle Driveとスプレッドシートには実際に保存されます。',
+      '実際にAIで解析するには、スプレッドシートのメニューからOpenAIのAPIキーを登録してください。'
+    ] : [
+      'OpenAIの規約上、APIで送信したデータは原則としてAIの学習に利用されません。また、応答をOpenAI側に保存しない設定（store:false）で送信します。',
+      p.file && /\.(xlsx|xls|xlsm|csv)$/i.test(p.file.name) ? 'Excel・CSVは、あなたのGoogle Drive上で一時的にテキストに変換してから送信します（変換用の一時ファイルはすぐに削除します）。' : null,
+      d.aiCompare ? '登録後、比較分析の文章作成のために、登録済みの見積もりデータ（企業名・商品・価格・条件。メール全文は除く）もOpenAIへ送信します。' : null,
+      'この時点ではまだ登録されません。解析結果を確認・修正してから登録します。'
+    ];
+    notes.filter(Boolean).forEach(function (n) { ul.appendChild(el('li', null, n)); });
+    note.appendChild(ul);
+    $('cfOk').textContent = demo ? '解析する（デモ）' : '送信して解析する';
+    $('confirmModal').classList.add('show');
+  }
+  $('cfCancel').addEventListener('click', function () { $('confirmModal').classList.remove('show'); });
+  $('cfOk').addEventListener('click', function () {
+    $('confirmModal').classList.remove('show');
+    var demo = !state.init || state.init.mode !== 'openai';
+    showOverlay(demo ? '解析中…（デモ）' : 'AIが解析しています…\n（30秒〜1分ほどかかります。画面を閉じずにお待ちください）');
+    run('api_analyze', state.payload).then(function (r) {
+      renderReview(r);
+      setStep(2);
+    }).catch(function (e) { showAlert('error', e.message); }).then(hideOverlay);
+  });
+
+  // ---------- ② 確認・修正 ----------
+  var ITEM_FIELDS = [
+    { g: '商品', f: [['productName', '商品名・銘柄', 'text', 3], ['origin', '産地', 'text', 1], ['packageSpec', '包装規格（原文）', 'text', 2],
+                    ['packageKg', '1袋の内容量（kg）', 'num', 1], ['caseKg', '1ケースの内容量（kg）', 'num', 1]] },
+    { g: '商品単価', f: [['priceText', '原文の表記', 'text', 6], ['priceValue', '金額（円）', 'num', 2], ['pricePerQty', 'あたりの数量', 'num', 1],
+                       ['pricePerUnit', '単位', 'sel:priceUnit', 1], ['priceTax', '税区分', 'sel:tax', 2]] },
+    { g: '送料', f: [['shippingType', '区分', 'sel:shippingType', 2], ['shippingText', '原文の表記', 'text', 4], ['shippingValue', '金額（円）', 'num', 2],
+                    ['shippingPerQty', 'あたりの数量', 'num', 1], ['shippingPerUnit', '単位', 'sel:shippingUnit', 1], ['shippingTax', '税区分', 'sel:tax', 2]] },
+    { g: '発注数量・供給量', f: [['minOrderText', '最小発注数量（原文）', 'text', 4], ['minOrderValue', '数量', 'num', 1], ['minOrderUnit', '単位', 'sel:qtyUnit', 1],
+                               ['annualSupplyText', '年間供給可能数量（原文）', 'text', 4], ['annualSupplyValue', '数量', 'num', 1], ['annualSupplyUnit', '単位', 'sel:qtyUnit', 1]] },
+    { g: '納品・支払い', f: [['leadTime', '納期', 'text', 2], ['deliveryTerms', '配送条件', 'text', 4], ['directDelivery', '各施設への直接配送', 'sel:yesNo', 2],
+                           ['nationwide', '全国配送', 'sel:nationwide', 2], ['paymentTerms', '支払い条件', 'text', 2]] },
+    { g: 'その他', f: [['remarks', '備考', 'area', 3], ['conflicts', '要確認（メールと見積書の食い違いなど）', 'area', 3]] }
+  ];
+  var EMPTY_ITEM = {
+    productName: '', origin: '', packageSpec: '', packageKg: null, caseKg: null,
+    priceText: '', priceValue: null, pricePerQty: 1, pricePerUnit: 'kg', priceTax: '税別',
+    shippingText: '', shippingType: '記載なし', shippingValue: null, shippingPerQty: null, shippingPerUnit: '不明', shippingTax: '不明',
+    minOrderText: '', minOrderValue: null, minOrderUnit: '不明', annualSupplyText: '', annualSupplyValue: null, annualSupplyUnit: '不明',
+    leadTime: '', deliveryTerms: '', directDelivery: '不明', nationwide: '不明', paymentTerms: '', remarks: '', source: 'メール', conflicts: ''
+  };
+
+  function renderReview(r) {
+    var w = $('warnArea'); w.innerHTML = '';
+    if (r.warnings && r.warnings.length) {
+      var box = el('div', { className: 'alert warn' });
+      box.appendChild(el('strong', null, '確認してください'));
+      var ul = el('ul');
+      r.warnings.forEach(function (m) { ul.appendChild(el('li', null, m)); });
+      box.appendChild(ul);
+      w.appendChild(box);
+    }
+    var d = r.draft;
+    $('d_company').value = d.companyName || '';
+    $('d_companyAi').textContent = d.companyNameAi && d.companyNameAi !== d.companyName ? 'AIが読み取った企業名：' + d.companyNameAi : '';
+    $('d_contact').value = d.contactPerson || '';
+    $('d_summary').value = d.summary || '';
+    $('d_confirm').value = d.confirmationItems || '';
+    $('d_note').value = d.note || '';
+    state.items = d.items.map(function (it) { return Object.assign({}, EMPTY_ITEM, it); });
+    state.calcs = r.calcs || [];
+    renderItems();
+  }
+
+  function renderItems() {
+    var box = $('items'); box.innerHTML = '';
+    if (!state.items.length) {
+      box.appendChild(el('div', { className: 'hint', style: 'margin-bottom:12px' }, '商品情報はありません（メール・対応履歴のみ登録されます）。'));
+    }
+    state.items.forEach(function (item, idx) { box.appendChild(itemCard(item, idx)); });
+  }
+
+  function itemCard(item, idx) {
+    var card = el('div', { className: 'item-card' });
+    var head = el('div', { className: 'item-head' });
+    head.appendChild(el('span', { className: 'ttl' }, '商品' + (idx + 1) + '：' + (item.productName || '（商品名未入力）')));
+    if (item.source) head.appendChild(el('span', { className: 'src' }, '出典：' + item.source));
+    var del = el('button', { className: 'danger-lite', type: 'button' }, 'この商品を削除');
+    del.addEventListener('click', function () {
+      if (!confirm('商品' + (idx + 1) + 'を削除しますか？')) return;
+      state.items.splice(idx, 1); state.calcs.splice(idx, 1); renderItems(); scheduleRecalc();
+    });
+    head.appendChild(del);
+    card.appendChild(head);
+
+    var body = el('div', { className: 'item-body' });
+    var form = el('div', { className: 'item-form' });
+    ITEM_FIELDS.forEach(function (grp) {
+      form.appendChild(el('div', { className: 'grp' }, grp.g));
+      var grid = el('div', { className: 'fgrid' });
+      grp.f.forEach(function (f) {
+        var key = f[0], wrap = el('div', { className: 's' + f[3] });
+        var id = 'it' + idx + '_' + key;
+        wrap.appendChild(el('label', { 'for': id }, f[1]));
+        var input;
+        if (f[2].indexOf('sel:') === 0) {
+          input = el('select', { id: id });
+          var opts = (state.init && state.init.choices[f[2].slice(4)]) || [];
+          opts.forEach(function (o) { var op = el('option', { value: o }, o); input.appendChild(op); });
+          input.value = item[key] || opts[opts.length - 1];
+        } else if (f[2] === 'area') {
+          input = el('textarea', { id: id, rows: '2' });
+          input.value = item[key] || '';
+        } else {
+          input = el('input', { id: id, type: 'text' });
+          if (f[2] === 'num') input.setAttribute('inputmode', 'decimal');
+          input.value = item[key] === null || item[key] === undefined ? '' : item[key];
+        }
+        var handler = function () {
+          var v = input.value;
+          item[key] = (f[2] === 'num') ? (v.trim() === '' ? null : v.trim()) : v;
+          if (key === 'productName') head.firstChild.textContent = '商品' + (idx + 1) + '：' + (v || '（商品名未入力）');
+          scheduleRecalc();
+        };
+        input.addEventListener('input', handler);
+        input.addEventListener('change', handler);
+        wrap.appendChild(input);
+        grid.appendChild(wrap);
+      });
+      form.appendChild(grid);
+    });
+    body.appendChild(form);
+
+    var calc = el('div', { className: 'calc', id: 'calc' + idx });
+    body.appendChild(calc);
+    card.appendChild(body);
+    renderCalc(calc, state.calcs[idx]);
+    return card;
+  }
+
+  function vcell(n, d, suffix) {
+    var td = el('td', { className: 'v' });
+    if (n === null || n === undefined) { td.appendChild(el('span', { className: 'na' }, '未確認')); return td; }
+    td.textContent = yen(n, d) + (suffix || '');
+    return td;
+  }
+
+  function renderCalc(box, c) {
+    box.innerHTML = '';
+    box.appendChild(el('h4', null, '自動計算（税別）'));
+    if (!c) { box.appendChild(el('div', { className: 'busy' }, '計算中…')); return; }
+    var t = el('table');
+    var add = function (label, td) { var tr = el('tr'); tr.appendChild(el('td', null, label)); tr.appendChild(td); t.appendChild(tr); };
+    add('1kgあたりの単価', vcell(c.pricePerKg, 1, ' 円'));
+    add('送料（1kgあたり）', vcell(c.shippingPerKg, 1, ' 円'));
+    var tot = vcell(c.totalPerKg, 1, ' 円');
+    if (c.totalIsEstimate && c.totalPerKg !== null) tot.appendChild(el('div', { className: 'est' }, '試算'));
+    add('送料込み単価', tot);
+    var diff = el('td', { className: 'v' });
+    if (c.diffToTarget === null) diff.appendChild(el('span', { className: 'na' }, '未算出'));
+    else { diff.textContent = (c.diffToTarget > 0 ? '+' : '') + yen(c.diffToTarget, 1) + ' 円'; diff.className += c.diffToTarget > 0 ? ' plus' : ' minus'; }
+    add('目標価格との差額', diff);
+    var ann = el('td', { className: 'v' });
+    if (c.annualCost === null) ann.appendChild(el('span', { className: 'na' }, '未算出'));
+    else ann.textContent = yen(c.annualCost) + ' 円';
+    add('年間調達費用', ann);
+    box.appendChild(t);
+    var blk = function (title, text) { var d = el('div', { className: 'block' }); d.appendChild(el('b', null, title)); d.appendChild(document.createTextNode(text)); box.appendChild(d); };
+    blk('調達条件への適合', c.checksText);
+    blk('未確認事項', c.missing.length ? c.missing.map(function (m) { return '・' + m; }).join('\n') : 'なし');
+    blk('計算メモ', c.memo.join('\n'));
+  }
+
+  function scheduleRecalc() {
+    clearTimeout(state.recalcTimer);
+    state.items.forEach(function (_, i) { var b = $('calc' + i); if (b && !b.querySelector('.busy')) b.querySelector('h4').appendChild(el('span', { className: 'busy' }, '　再計算中…')); });
+    state.recalcTimer = setTimeout(function () {
+      var seq = ++state.recalcSeq;
+      run('api_recalc', state.items).then(function (r) {
+        if (seq !== state.recalcSeq) return;
+        state.calcs = r.calcs;
+        state.items.forEach(function (_, i) { var b = $('calc' + i); if (b) renderCalc(b, r.calcs[i]); });
+      }).catch(function (e) { showAlert('error', e.message); });
+    }, 600);
+  }
+
+  $('btnAddItem').addEventListener('click', function () {
+    state.items.push(Object.assign({}, EMPTY_ITEM, { source: state.payload && state.payload.file ? '見積書' : 'メール' }));
+    state.calcs.push(null);
+    renderItems();
+    scheduleRecalc();
+  });
+  $('btnBack').addEventListener('click', function () { clearAlert(); setStep(1); });
+
+  // ---------- 登録 ----------
+  $('btnRegister').addEventListener('click', function () {
+    clearAlert();
+    var company = $('d_company').value.trim();
+    if (!company) { showAlert('error', '企業名を入力してください。'); $('d_company').focus(); return; }
+    var draft = {
+      companyName: company,
+      contactPerson: $('d_contact').value.trim(),
+      summary: $('d_summary').value.trim(),
+      confirmationItems: $('d_confirm').value.trim(),
+      note: $('d_note').value.trim(),
+      items: state.items
+    };
+    showOverlay('登録しています…\n（Google Driveへの保存とスプレッドシートへの書き込み）');
+    run('api_register', { draft: draft, emailText: state.payload.emailText, file: state.payload.file }).then(function (r) {
+      renderDone(r);
+      setStep(3);
+      updateComparison();
+    }).catch(function (e) { showAlert('error', e.message); }).then(hideOverlay);
+  });
+
+  function renderDone(r) {
+    var ul = $('doneMsgs'); ul.innerHTML = '';
+    r.messages.forEach(function (m) { ul.appendChild(el('li', null, m)); });
+    var links = $('doneLinks'); links.innerHTML = '';
+    var add = function (url, label) { if (!url) return; var a = el('a', { href: url, target: '_blank', rel: 'noopener' }, label + ' ↗'); links.appendChild(a); };
+    add(r.spreadsheetUrl, 'スプレッドシートを開く');
+    add(r.quoteUrl, '保存した見積書');
+    add(r.mailUrl, '保存したメール文章');
+    add(r.folderUrl, '企業フォルダ（Google Drive）');
+  }
+
+  function updateComparison() {
+    var st = $('cmpStatus');
+    st.innerHTML = '';
+    var box = el('div', { className: 'inline-status' });
+    box.appendChild(el('div', { className: 'spinner sm' }));
+    box.appendChild(el('span', null, '比較分析シートを更新しています…' + (state.init && state.init.mode === 'openai' && state.init.aiCompare ? '（AIが文章を作成中。30秒ほどかかります）' : '')));
+    st.appendChild(box);
+    run('api_updateComparison').then(function (r) {
+      st.innerHTML = '';
+      st.appendChild(el('div', { className: 'alert ok' }, '比較分析シートを更新しました（比較対象 ' + r.rows + '件・' + (r.usedAi ? 'AIによる文章' : '自動集計の文章') + '）。'));
+      if (r.warning) st.appendChild(el('div', { className: 'alert warn' }, r.warning));
+    }).catch(function (e) {
+      st.innerHTML = '';
+      st.appendChild(el('div', { className: 'alert error' }, '登録は完了していますが、比較分析シートの更新に失敗しました。スプレッドシートのメニュー「見積もり比較ツール」→「比較分析を更新」を実行してください。\n詳細：' + e.message));
+    });
+  }
+
+  $('btnNext').addEventListener('click', function () {
+    clearAlert();
+    $('companyName').value = ''; $('emailText').value = ''; $('note').value = '';
+    $('btnClearFile').click();
+    state.payload = null; state.items = []; state.calcs = [];
+    setStep(1);
+  });
+
+  init();
+})();
+</script>
+</body>
+</html>
